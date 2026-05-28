@@ -5,13 +5,30 @@
 
 @section('content')
 <div class="row mb-4">
-    <!-- Stat 1: Check-in Hari Ini -->
+    <!-- Stat 1: Rencana Check-in Hari Ini -->
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card stat-card shadow border-left-warning h-100 py-2" style="border-left-color: #f6c23e !important;">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="stat-label text-warning">Rencana Check-in Hari Ini</div>
+                        <div class="stat-value">{{ $stats['expected_today'] }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="fas fa-clock stat-icon text-warning"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stat 2: Telah Check-in Hari Ini -->
     <div class="col-xl-3 col-md-6 mb-4">
         <div class="card stat-card shadow border-left-primary h-100 py-2" style="border-left-color: #4e73df !important;">
             <div class="card-body">
                 <div class="row no-gutters align-items-center">
                     <div class="col mr-2">
-                        <div class="stat-label text-primary">Check-in Hari Ini</div>
+                        <div class="stat-label text-primary">Telah Check-in Hari Ini</div>
                         <div class="stat-value">{{ $stats['checkin_today'] }}</div>
                     </div>
                     <div class="col-auto">
@@ -22,7 +39,7 @@
         </div>
     </div>
 
-    <!-- Stat 2: Check-out Hari Ini -->
+    <!-- Stat 3: Rencana Check-out Hari Ini -->
     <div class="col-xl-3 col-md-6 mb-4">
         <div class="card stat-card shadow border-left-info h-100 py-2" style="border-left-color: #36b9cc !important;">
             <div class="card-body">
@@ -39,7 +56,7 @@
         </div>
     </div>
 
-    <!-- Stat 3: Tamu Aktif (Checked In) -->
+    <!-- Stat 4: Tamu Aktif (Checked In) -->
     <div class="col-xl-3 col-md-6 mb-4">
         <div class="card stat-card shadow border-left-success h-100 py-2" style="border-left-color: #1cc88a !important;">
             <div class="card-body">
@@ -50,23 +67,6 @@
                     </div>
                     <div class="col-auto">
                         <i class="fas fa-bed stat-icon text-success"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Stat 4: Walk-in Hari Ini -->
-    <div class="col-xl-3 col-md-6 mb-4">
-        <div class="card stat-card shadow border-left-warning h-100 py-2" style="border-left-color: #f6c23e !important;">
-            <div class="card-body">
-                <div class="row no-gutters align-items-center">
-                    <div class="col mr-2">
-                        <div class="stat-label text-warning">Walk-in Registrasi</div>
-                        <div class="stat-value">{{ $stats['walkin_today'] }}</div>
-                    </div>
-                    <div class="col-auto">
-                        <i class="fas fa-walking stat-icon text-warning"></i>
                     </div>
                 </div>
             </div>
@@ -85,6 +85,25 @@
         @endcan
     </div>
     <div class="card-body">
+        <!-- Status Filter Tabs -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="btn-group btn-group-toggle shadow-sm" data-toggle="buttons" id="statusFilterGroup">
+                    <label class="btn btn-outline-primary active btn-sm px-3 font-weight-bold">
+                        <input type="radio" name="filter_status" value="all" checked autocomplete="off"> Semua Tamu
+                    </label>
+                    <label class="btn btn-outline-warning btn-sm px-3 font-weight-bold">
+                        <input type="radio" name="filter_status" value="expected" autocomplete="off"> <i class="fas fa-clock mr-1"></i> Akan Check-In
+                    </label>
+                    <label class="btn btn-outline-success btn-sm px-3 font-weight-bold">
+                        <input type="radio" name="filter_status" value="checked_in" autocomplete="off"> <i class="fas fa-check-circle mr-1"></i> Checked In
+                    </label>
+                    <label class="btn btn-outline-secondary btn-sm px-3 font-weight-bold">
+                        <input type="radio" name="filter_status" value="checked_out" autocomplete="off"> <i class="fas fa-history mr-1"></i> Checked Out
+                    </label>
+                </div>
+            </div>
+        </div>
         <div class="table-responsive">
             <table class="table table-bordered table-striped" id="guestTable" width="100%" cellspacing="0">
                 <thead>
@@ -196,16 +215,24 @@
                                     <div class="col-6 border-right">
                                         <div class="text-xs font-weight-bold text-primary text-uppercase mb-1 pb-1 border-bottom" style="font-size: 0.7rem;">Double Room</div>
                                         @foreach($rooms->where('type', 'double') as $room)
-                                            @php $isOcc = $room->guests->isNotEmpty(); @endphp
+                                            @php 
+                                                $activeGuest = $room->guests->firstWhere('status', 'checked_in');
+                                                $expectedGuest = $room->guests->firstWhere('status', 'expected');
+                                                $isOcc = !is_null($activeGuest);
+                                                $isExpected = !is_null($expectedGuest);
+                                            @endphp
                                             <div class="custom-control custom-checkbox mb-1">
                                                 <input type="checkbox" class="custom-control-input room-checkbox" 
                                                        name="rooms[]" value="{{ $room->id }}" id="room_{{ $room->id }}"
                                                        data-occupied="{{ $isOcc ? 'true' : 'false' }}"
+                                                       data-expected="{{ $isExpected ? 'true' : 'false' }}"
                                                        data-status="{{ $room->status }}">
                                                 <label class="custom-control-label text-dark font-weight-bold" for="room_{{ $room->id }}" style="font-size:0.8rem;">
                                                     {{ $room->room_number }} 
                                                     @if($isOcc)
                                                         <span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>
+                                                    @elseif($isExpected)
+                                                        <span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="Disiapkan untuk tamu: {{ $expectedGuest->name }}">Disiapkan ({{ $expectedGuest->name }})</span>
                                                     @elseif($room->status === 'dirty')
                                                         <span class="badge badge-warning text-xxs font-weight-normal ml-1" 
                                                               style="font-size:0.6rem; padding: 0.15em 0.4em;"
@@ -221,16 +248,24 @@
                                     <div class="col-6">
                                         <div class="text-xs font-weight-bold text-warning text-uppercase mb-1 pb-1 border-bottom" style="font-size: 0.7rem;">Twin Room</div>
                                         @foreach($rooms->where('type', 'twin') as $room)
-                                            @php $isOcc = $room->guests->isNotEmpty(); @endphp
+                                            @php 
+                                                $activeGuest = $room->guests->firstWhere('status', 'checked_in');
+                                                $expectedGuest = $room->guests->firstWhere('status', 'expected');
+                                                $isOcc = !is_null($activeGuest);
+                                                $isExpected = !is_null($expectedGuest);
+                                            @endphp
                                             <div class="custom-control custom-checkbox mb-1">
                                                 <input type="checkbox" class="custom-control-input room-checkbox" 
                                                        name="rooms[]" value="{{ $room->id }}" id="room_{{ $room->id }}"
                                                        data-occupied="{{ $isOcc ? 'true' : 'false' }}"
+                                                       data-expected="{{ $isExpected ? 'true' : 'false' }}"
                                                        data-status="{{ $room->status }}">
                                                 <label class="custom-control-label text-dark font-weight-bold" for="room_{{ $room->id }}" style="font-size:0.8rem;">
                                                     {{ $room->room_number }}
                                                     @if($isOcc)
                                                         <span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>
+                                                    @elseif($isExpected)
+                                                        <span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="Disiapkan untuk tamu: {{ $expectedGuest->name }}">Disiapkan ({{ $expectedGuest->name }})</span>
                                                     @elseif($room->status === 'dirty')
                                                         <span class="badge badge-warning text-xxs font-weight-normal ml-1" 
                                                               style="font-size:0.6rem; padding: 0.15em 0.4em;"
@@ -306,12 +341,13 @@
                         </div>
                     </div>
 
-                    <!-- Status check-in (Hanya ditampilkan/diubah saat EDIT) -->
-                    <div class="form-group d-none" id="status_container">
+                    <!-- Status check-in -->
+                    <div class="form-group" id="status_container">
                         <label for="status" class="font-weight-bold text-dark">Status Tamu <span class="text-danger">*</span></label>
                         <select class="form-control" id="status" name="status">
-                            <option value="checked_in">Checked In</option>
-                            <option value="checked_out">Checked Out (Selesai/Pulang)</option>
+                            <option value="expected">Rencana Check-In (Expected)</option>
+                            <option value="checked_in" selected>Checked In (Aktif)</option>
+                            <option value="checked_out" id="status_checked_out_option">Checked Out (Selesai/Pulang)</option>
                         </select>
                     </div>
 
@@ -343,7 +379,10 @@ $(document).ready(function() {
         serverSide: true,
         ajax: {
             url: "{{ route('guests.index') }}",
-            type: 'GET'
+            type: 'GET',
+            data: function(d) {
+                d.status = $('input[name="filter_status"]:checked').val() || 'all';
+            }
         },
         columns: [
             { data: 'registration_date', name: 'registration_date' },
@@ -365,6 +404,15 @@ $(document).ready(function() {
                 orderable: false, 
                 searchable: false,
                 render: function(data) {
+                    let checkinBtn = '';
+                    if (data.status === 'expected') {
+                        checkinBtn = `
+                            <button class="btn btn-success btn-sm btn-quick-checkin mr-1" data-id="${data.id}" title="Quick Check In">
+                                <i class="fas fa-sign-in-alt"></i> In
+                            </button>
+                        `;
+                    }
+
                     let checkoutBtn = '';
                     if (data.status === 'checked_in') {
                         checkoutBtn = `
@@ -399,7 +447,7 @@ $(document).ready(function() {
                         }
                     @endcan
 
-                    return `<div class="d-flex justify-content-center">${checkoutBtn} ${editBtn} ${deleteBtn}</div>`;
+                    return `<div class="d-flex justify-content-center">${checkinBtn} ${checkoutBtn} ${editBtn} ${deleteBtn}</div>`;
                 }
             }
         ],
@@ -415,6 +463,11 @@ $(document).ready(function() {
                 previous: "Sebelumnya"
             }
         }
+    });
+
+    // Event listener untuk filter status tab
+    $('input[name="filter_status"]').on('change', function() {
+        table.ajax.reload();
     });
 
     // 2. Event Toggle Tipe Booking (Online vs Walk-in)
@@ -461,13 +514,45 @@ $(document).ready(function() {
 
     $('.calc-trigger, .room-checkbox').on('input change', hitungTotal);
 
+    // Fungsi pembantu untuk mengatur status aktif/nonaktif checkbox kamar
+    function updateRoomCheckboxAvailability() {
+        const selectedStatus = $('#status').val();
+        $('.room-checkbox').each(function() {
+            const isOccupied = $(this).data('occupied') === true;
+            const isExpected = $(this).data('expected') === true;
+            const status = $(this).data('status');
+            
+            if ($(this).is(':checked')) {
+                $(this).prop('disabled', false);
+                return;
+            }
+
+            if (isOccupied) {
+                $(this).prop('disabled', true);
+            } else if (selectedStatus === 'checked_in') {
+                if (status === 'dirty' || isExpected) {
+                    $(this).prop('disabled', true);
+                } else {
+                    $(this).prop('disabled', false);
+                }
+            } else {
+                if (isExpected) {
+                    $(this).prop('disabled', true);
+                } else {
+                    $(this).prop('disabled', false);
+                }
+            }
+        });
+    }
+
+    $('#status').on('change', updateRoomCheckboxAvailability);
+
     // 4. Tombol Tambah Tamu
     $('#btnTambahTamu').on('click', function() {
         $('#guestForm')[0].reset();
         $('#guest_id').val('');
-        $('#modalTitleText').text('Check-in Tamu Baru');
-        $('#btnText').text('Simpan Check-in');
-        $('#status_container').addClass('d-none');
+        $('#modalTitleText').text('Registrasi Tamu / Rencana Check-in');
+        $('#btnText').text('Simpan Data');
         
         // Reset type booking
         $('#type_online').prop('checked', true);
@@ -476,17 +561,13 @@ $(document).ready(function() {
         $('#booking_id_container').show();
         $('#booking_id').attr('required', 'required');
 
-        // Reset checkboxes and disable occupied/dirty ones
-        $('.room-checkbox').each(function() {
-            const isOccupied = $(this).data('occupied') === true;
-            const status = $(this).data('status');
-            $(this).prop('checked', false);
-            if (isOccupied || status === 'dirty') {
-                $(this).prop('disabled', true);
-            } else {
-                $(this).prop('disabled', false);
-            }
-        });
+        // Reset status select
+        $('#status').val('checked_in');
+        $('#status_checked_out_option').hide();
+
+        // Reset checkboxes
+        $('.room-checkbox').prop('checked', false);
+        updateRoomCheckboxAvailability();
 
         // Set default dates
         const todayStr = new Date().toISOString().substring(0, 10);
@@ -545,23 +626,14 @@ $(document).ready(function() {
                 $('#total_person').val(data.total_person);
                 $('#nationality').val(data.nationality);
                 
-                // Uncheck and set disabled state based on occupancy, status and current guest rooms
+                // Set checkboxes
                 const currentRoomIds = data.room_ids || [];
                 $('.room-checkbox').each(function() {
                     const roomId = parseInt($(this).val());
-                    const isOccupied = $(this).data('occupied') === true;
-                    const status = $(this).data('status');
-                    
                     if (currentRoomIds.includes(roomId)) {
                         $(this).prop('checked', true);
-                        $(this).prop('disabled', false);
                     } else {
                         $(this).prop('checked', false);
-                        if (isOccupied || status === 'dirty') {
-                            $(this).prop('disabled', true);
-                        } else {
-                            $(this).prop('disabled', false);
-                        }
                     }
                 });
                 
@@ -589,9 +661,11 @@ $(document).ready(function() {
                     $('#booking_id').val('').removeAttr('required');
                 }
 
-                // Show status select
-                $('#status_container').removeClass('d-none');
+                // Show status select and show checked_out option
                 $('#status').val(data.status);
+                $('#status_checked_out_option').show();
+                
+                updateRoomCheckboxAvailability();
                 
                 hitungTotal();
                 $('#guestModal').modal('show');
@@ -617,6 +691,37 @@ $(document).ready(function() {
             if (result.isConfirmed) {
                 $.ajax({
                     url: `/guests/${id}/checkout`,
+                    type: 'PATCH',
+                    success: function(res) {
+                        if (res.success) {
+                            showToast(res.message, 'success');
+                            table.ajax.reload();
+                            setTimeout(() => window.location.reload(), 1000);
+                        }
+                    },
+                    error: handleAjaxError
+                });
+            }
+        });
+    });
+
+    // 7.b Tombol Quick Check-in
+    $('#guestTable').on('click', '.btn-quick-checkin', function() {
+        const id = $(this).data('id');
+
+        Swal.fire({
+            title: 'Konfirmasi Check-in',
+            text: 'Apakah tamu ini telah tiba dan bersiap untuk check-in sekarang?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#28a745',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, Check-in sekarang!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: `/guests/${id}/checkin`,
                     type: 'PATCH',
                     success: function(res) {
                         if (res.success) {

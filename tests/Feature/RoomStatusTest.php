@@ -292,4 +292,87 @@ class RoomStatusTest extends TestCase
         $response->assertStatus(200);
         $this->assertEquals('Jane CheckedOut Updated', $guest->fresh()->name);
     }
+
+    public function test_expected_guest_can_be_assigned_dirty_room(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '110',
+            'type' => 'double',
+            'status' => 'dirty',
+        ]);
+
+        $response = $this->actingAs($user)->post('/guests', [
+            'type' => 'online',
+            'booking_id' => 'BK-1111',
+            'name' => 'Expected Guest',
+            'total_person' => 1,
+            'nationality' => 'IDN',
+            'rooms' => [$room->id],
+            'check_in_date' => '2026-05-28',
+            'check_out_date' => '2026-05-30',
+            'rate' => 150000,
+            'status' => 'expected',
+        ]);
+
+        $response->assertStatus(200);
+        
+        $guest = Guest::where('name', 'Expected Guest')->first();
+        $this->assertNotNull($guest);
+        $this->assertEquals('expected', $guest->status);
+        $this->assertEquals('dirty', $room->fresh()->status); // Room status should remain dirty
+    }
+
+    public function test_expected_guest_can_be_checked_in_only_to_clean_room(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '111',
+            'type' => 'double',
+            'status' => 'dirty',
+        ]);
+
+        $guest = Guest::create([
+            'registration_date' => '2026-05-28',
+            'name' => 'Expected Guest 2',
+            'total_person' => 1,
+            'nationality' => 'IDN',
+            'room_number' => '111',
+            'check_in_date' => '2026-05-28',
+            'check_out_date' => '2026-05-30',
+            'total_nights' => 2,
+            'rate' => 150000,
+            'payment_total' => 300000,
+            'type' => 'online',
+            'booking_id' => 'BK-2222',
+            'status' => 'expected',
+        ]);
+        $guest->rooms()->sync([$room->id]);
+
+        // Attempting to checkin expected guest while room is dirty should fail
+        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkin");
+        $response->assertStatus(422);
+        $response->assertJson([
+            'success' => false,
+            'message' => 'Kamar 111 masih kotor dan belum siap digunakan.'
+        ]);
+
+        // Mark room clean (ready)
+        $room->update(['status' => 'ready']);
+
+        // Checkin now should succeed
+        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkin");
+        $response->assertStatus(200);
+        
+        $this->assertEquals('checked_in', $guest->fresh()->status);
+        $this->assertEquals('ready', $room->fresh()->status);
+    }
 }

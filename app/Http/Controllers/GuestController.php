@@ -18,6 +18,13 @@ class GuestController extends Controller
         if ($request->ajax()) {
             $query = Guest::with('creator', 'rooms');
 
+            // Filter by Status
+            if ($status = $request->input('status')) {
+                if ($status !== 'all') {
+                    $query->where('status', $status);
+                }
+            }
+
             // Global Search
             if ($search = $request->input('search.value')) {
                 $query->where(function ($q) use ($search) {
@@ -63,9 +70,13 @@ class GuestController extends Controller
                     : '<span class="badge badge-warning"><i class="fas fa-walking mr-1"></i>Walk-in</span>';
 
                 // Status Badge
-                $statusBadge = $guest->status === 'checked_in'
-                    ? '<span class="badge badge-success">Checked In</span>'
-                    : '<span class="badge badge-secondary">Checked Out</span>';
+                if ($guest->status === 'checked_in') {
+                    $statusBadge = '<span class="badge badge-success"><i class="fas fa-check-circle mr-1"></i>Checked In</span>';
+                } elseif ($guest->status === 'expected') {
+                    $statusBadge = '<span class="badge badge-warning text-dark"><i class="fas fa-clock mr-1"></i>Akan Check-In</span>';
+                } else {
+                    $statusBadge = '<span class="badge badge-secondary"><i class="fas fa-history mr-1"></i>Checked Out</span>';
+                }
 
                 // Format Currency Rupiah/General IDR style, or just prefix with Rp/currency
                 $formattedRate = 'Rp ' . number_format($guest->rate, 0, ',', '.');
@@ -114,7 +125,8 @@ class GuestController extends Controller
         // Statistik Tamu Hari Ini
         $today = Carbon::today();
         $stats = [
-            'checkin_today' => Guest::whereDate('check_in_date', $today)->count(),
+            'expected_today' => Guest::whereDate('check_in_date', $today)->where('status', 'expected')->count(),
+            'checkin_today' => Guest::whereDate('check_in_date', $today)->where('status', 'checked_in')->count(),
             'checkout_today' => Guest::whereDate('check_out_date', $today)->count(),
             'active_guests' => Guest::where('status', 'checked_in')->count(),
             'walkin_today' => Guest::whereDate('registration_date', $today)->where('type', 'walk_in')->count(),
@@ -123,7 +135,7 @@ class GuestController extends Controller
         // Load all rooms for checkboxes in the check-in modal
         // Group by type or just pass all ordered by number
         $rooms = Room::with(['guests' => function ($query) {
-            $query->where('status', 'checked_in');
+            $query->whereIn('status', ['checked_in', 'expected']);
         }])->orderBy('room_number', 'asc')->get();
 
         return view('guests.index', compact('stats', 'rooms'));
@@ -145,8 +157,11 @@ class GuestController extends Controller
             'check_in_date' => ['required', 'date'],
             'check_out_date' => ['required', 'date', 'after_or_equal:check_in_date'],
             'rate' => ['required', 'numeric', 'min:0'],
+            'status' => ['sometimes', 'string', 'in:expected,checked_in'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        $status = $request->input('status', 'checked_in');
 
         // Validate room availability and cleanliness
         $rooms = Room::whereIn('id', $request->rooms)->get();
@@ -158,7 +173,7 @@ class GuestController extends Controller
                     'message' => "Kamar {$room->room_number} sedang terisi."
                 ], 422);
             }
-            if ($room->status === 'dirty') {
+            if ($status === 'checked_in' && $room->status === 'dirty') {
                 return response()->json([
                     'success' => false,
                     'message' => "Kamar {$room->room_number} masih kotor dan belum siap digunakan."
@@ -194,7 +209,7 @@ class GuestController extends Controller
             'rate' => $rate,
             'payment_total' => $paymentTotal,
             'type' => $request->type,
-            'status' => 'checked_in',
+            'status' => $status,
             'notes' => $request->notes,
             'created_by' => Auth::id(),
         ]);
@@ -202,8 +217,10 @@ class GuestController extends Controller
         // Sync pivot
         $guest->rooms()->sync($request->rooms);
 
-        // Mark associated rooms as ready
-        Room::whereIn('id', $request->rooms)->update(['status' => 'ready']);
+        // Mark associated rooms as ready (only if checked in)
+        if ($status === 'checked_in') {
+            Room::whereIn('id', $request->rooms)->update(['status' => 'ready']);
+        }
 
         return response()->json([
             'success' => true,
@@ -255,9 +272,11 @@ class GuestController extends Controller
             'check_in_date' => ['required', 'date'],
             'check_out_date' => ['required', 'date', 'after_or_equal:check_in_date'],
             'rate' => ['required', 'numeric', 'min:0'],
-            'status' => ['required', 'in:checked_in,checked_out'],
+            'status' => ['sometimes', 'in:expected,checked_in,checked_out'],
             'notes' => ['nullable', 'string'],
         ]);
+
+        $status = $request->input('status', $guest->status);
 
         // Validate room availability and cleanliness (excluding rooms already rented by this guest)
         $currentRoomIds = $guest->rooms->pluck('id')->toArray();
@@ -273,7 +292,7 @@ class GuestController extends Controller
                     'message' => "Kamar {$room->room_number} sedang terisi."
                 ], 422);
             }
-            if ($room->status === 'dirty') {
+            if ($status === 'checked_in' && $room->status === 'dirty') {
                 return response()->json([
                     'success' => false,
                     'message' => "Kamar {$room->room_number} masih kotor dan belum siap digunakan."
@@ -310,27 +329,31 @@ class GuestController extends Controller
             'rate' => $rate,
             'payment_total' => $paymentTotal,
             'type' => $request->type,
-            'status' => $request->status,
+            'status' => $status,
             'notes' => $request->notes,
         ]);
 
         // Sync pivot
         $guest->rooms()->sync($request->rooms);
 
-        // Mark associated rooms as ready (and clear notes)
-        Room::whereIn('id', $request->rooms)->update(['status' => 'ready', 'notes' => null]);
+        // Mark associated rooms as ready (only if status is checked_in)
+        if ($status === 'checked_in') {
+            Room::whereIn('id', $request->rooms)->update(['status' => 'ready', 'notes' => null]);
+        }
 
-        // Mark left-behind rooms as dirty with notes
-        $leftBehindRoomIds = array_diff($oldRoomIds, $request->rooms);
-        if (!empty($leftBehindRoomIds)) {
-            Room::whereIn('id', $leftBehindRoomIds)->update([
-                'status' => 'dirty',
-                'notes' => "Pindah kamar (Tamu: {$guest->name})"
-            ]);
+        // Mark left-behind rooms as dirty with notes (only if old status was checked_in)
+        if ($oldStatus === 'checked_in') {
+            $leftBehindRoomIds = array_diff($oldRoomIds, $request->rooms);
+            if (!empty($leftBehindRoomIds)) {
+                Room::whereIn('id', $leftBehindRoomIds)->update([
+                    'status' => 'dirty',
+                    'notes' => "Pindah kamar (Tamu: {$guest->name})"
+                ]);
+            }
         }
 
         // If status changed to checked_out, mark rooms as dirty
-        if ($oldStatus === 'checked_in' && $request->status === 'checked_out') {
+        if (($oldStatus === 'checked_in' || $oldStatus === 'expected') && $status === 'checked_out') {
             foreach ($guest->rooms as $room) {
                 $room->update(['status' => 'dirty', 'notes' => null]);
             }
@@ -339,6 +362,51 @@ class GuestController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Data tamu berhasil diperbarui.'
+        ]);
+    }
+
+    /**
+     * Perform quick check-in for a guest.
+     */
+    public function checkin(Guest $guest)
+    {
+        if ($guest->status !== 'expected') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya tamu dengan status Rencana Check-In yang dapat melakukan check-in.'
+            ], 422);
+        }
+
+        // Validate room availability and cleanliness
+        foreach ($guest->rooms as $room) {
+            $isOccupied = $room->guests()->where('status', 'checked_in')->where('guest_id', '!=', $guest->id)->exists();
+            if ($isOccupied) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Kamar {$room->room_number} sedang terisi oleh tamu lain."
+                ], 422);
+            }
+            if ($room->status === 'dirty') {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Kamar {$room->room_number} masih kotor dan belum siap digunakan."
+                ], 422);
+            }
+        }
+
+        $guest->update([
+            'status' => 'checked_in',
+            'check_in_date' => Carbon::today(), // Update check-in date to today
+        ]);
+
+        // Mark associated rooms as ready
+        foreach ($guest->rooms as $room) {
+            $room->update(['status' => 'ready', 'notes' => null]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tamu berhasil check-in.'
         ]);
     }
 

@@ -64,6 +64,7 @@ Route::middleware(['auth', 'role_or_permission:admin|view-guests'])->group(funct
     Route::put('/guests/{guest}', [GuestController::class, 'update'])->name('guests.update');
     Route::delete('/guests/{guest}', [GuestController::class, 'destroy'])->name('guests.destroy');
     Route::patch('/guests/{guest}/checkout', [GuestController::class, 'checkout'])->name('guests.checkout');
+    Route::patch('/guests/{guest}/checkin', [GuestController::class, 'checkin'])->name('guests.checkin');
 });
 
 // Room availability & Reports (accessible by all authenticated users)
