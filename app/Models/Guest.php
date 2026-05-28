@@ -26,6 +26,7 @@ class Guest extends Model
         'type',
         'status',
         'notes',
+        'early_checkout_reason',
         'created_by',
     ];
 

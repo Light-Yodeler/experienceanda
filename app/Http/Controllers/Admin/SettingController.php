@@ -34,26 +34,70 @@ class SettingController extends Controller
 
         // Handle hotel logo upload
         if ($request->hasFile('hotel_logo')) {
-            // Delete old logo file if it exists
+            // Folder tujuan: public/logos/ (langsung di public_html, tidak perlu symlink)
+            $logoDir = public_path('logos');
+            if (!file_exists($logoDir)) {
+                mkdir($logoDir, 0775, true);
+            }
+
+            // Hapus logo lama jika ada
             $oldLogo = Setting::getValue('hotel_logo');
             if ($oldLogo) {
-                // Strip the "storage/" prefix to get the relative path inside storage/app/public
-                $oldPath = str_replace('storage/', '', $oldLogo);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
+                $oldFile = public_path(str_replace('logos/', 'logos/', ltrim($oldLogo, '/')));
+                // Coba hapus dari public/logos/
+                $oldBasename = basename($oldLogo);
+                $oldFilePath = $logoDir . '/' . $oldBasename;
+                if (file_exists($oldFilePath)) {
+                    unlink($oldFilePath);
+                }
+                // Fallback: hapus dari storage disk jika masih ada
+                $oldStoragePath = str_replace('storage/', '', $oldLogo);
+                if (Storage::disk('public')->exists($oldStoragePath)) {
+                    Storage::disk('public')->delete($oldStoragePath);
                 }
             }
 
-            // Store the new logo on public disk under 'logos' directory
-            $path = $request->file('hotel_logo')->store('logos', 'public');
-            
-            // Save path accessible by asset() helper, e.g. "storage/logos/filename.ext"
-            Setting::setValue('hotel_logo', 'storage/' . $path);
+            // Simpan logo baru langsung ke public/logos/
+            $file = $request->file('hotel_logo');
+            $filename = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '', $file->getClientOriginalName());
+            $file->move($logoDir, $filename);
+
+            // Simpan path yang bisa diakses via asset() — "logos/filename.ext"
+            Setting::setValue('hotel_logo', 'logos/' . $filename);
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Pengaturan profil hotel berhasil diperbarui.',
+        ]);
+    }
+
+    /**
+     * Delete the hotel logo.
+     */
+    public function deleteLogo(Request $request)
+    {
+        $logo = Setting::getValue('hotel_logo');
+        if ($logo) {
+            // Hapus dari public/logos/
+            $basename = basename($logo);
+            $publicPath = public_path('logos/' . $basename);
+            if (file_exists($publicPath)) {
+                unlink($publicPath);
+            }
+
+            // Fallback: hapus dari storage disk juga jika ada
+            $storagePath = str_replace('storage/', '', $logo);
+            if (Storage::disk('public')->exists($storagePath)) {
+                Storage::disk('public')->delete($storagePath);
+            }
+
+            Setting::setValue('hotel_logo', null);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Logo hotel berhasil dihapus.',
         ]);
     }
 }

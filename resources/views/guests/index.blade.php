@@ -351,6 +351,12 @@
                         </select>
                     </div>
 
+                    <!-- Alasan Checkout Lebih Awal (Hanya muncul jika diisi) -->
+                    <div class="form-group d-none" id="early_checkout_reason_container">
+                        <label for="early_checkout_reason" class="font-weight-bold text-danger">Alasan Check-out Lebih Awal</label>
+                        <textarea class="form-control border-danger bg-white text-danger font-weight-bold" id="early_checkout_reason" name="early_checkout_reason" rows="2" readonly></textarea>
+                    </div>
+
                     <!-- Catatan Tambahan -->
                     <div class="form-group">
                         <label for="notes" class="font-weight-bold text-dark">Catatan / Keterangan Tambahan</label>
@@ -553,6 +559,8 @@ $(document).ready(function() {
         $('#guest_id').val('');
         $('#modalTitleText').text('Registrasi Tamu / Rencana Check-in');
         $('#btnText').text('Simpan Data');
+        $('#early_checkout_reason_container').addClass('d-none');
+        $('#early_checkout_reason').val('');
         
         // Reset type booking
         $('#type_online').prop('checked', true);
@@ -646,6 +654,14 @@ $(document).ready(function() {
                 $('#rate').val(parseInt(data.rate));
                 $('#notes').val(data.notes);
                 
+                if (data.early_checkout_reason) {
+                    $('#early_checkout_reason_container').removeClass('d-none');
+                    $('#early_checkout_reason').val(data.early_checkout_reason);
+                } else {
+                    $('#early_checkout_reason_container').addClass('d-none');
+                    $('#early_checkout_reason').val('');
+                }
+                
                 // Set Type
                 if (data.type === 'online') {
                     $('#type_online').prop('checked', true);
@@ -699,7 +715,45 @@ $(document).ready(function() {
                             setTimeout(() => window.location.reload(), 1000);
                         }
                     },
-                    error: handleAjaxError
+                    error: function(xhr) {
+                        if (xhr.responseJSON && xhr.responseJSON.requires_reason) {
+                            Swal.fire({
+                                title: 'Check-out Lebih Awal',
+                                text: xhr.responseJSON.message,
+                                icon: 'warning',
+                                input: 'text',
+                                inputPlaceholder: 'Masukkan alasan (contoh: Keperluan keluarga / Cuaca buruk)',
+                                showCancelButton: true,
+                                confirmButtonColor: '#ffc107',
+                                cancelButtonColor: '#6c757d',
+                                confirmButtonText: 'Proses Check-out',
+                                cancelButtonText: 'Batal',
+                                inputValidator: (value) => {
+                                    if (!value || value.trim() === '') {
+                                        return 'Alasan check-out lebih awal wajib diisi!';
+                                    }
+                                }
+                            }).then((inputResult) => {
+                                if (inputResult.isConfirmed) {
+                                    $.ajax({
+                                        url: `/guests/${id}/checkout`,
+                                        type: 'PATCH',
+                                        data: { early_checkout_reason: inputResult.value },
+                                        success: function(res) {
+                                            if (res.success) {
+                                                showToast(res.message, 'success');
+                                                table.ajax.reload();
+                                                setTimeout(() => window.location.reload(), 1000);
+                                            }
+                                        },
+                                        error: handleAjaxError
+                                    });
+                                }
+                            });
+                        } else {
+                            handleAjaxError(xhr);
+                        }
+                    }
                 });
             }
         });

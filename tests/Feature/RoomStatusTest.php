@@ -43,7 +43,9 @@ class RoomStatusTest extends TestCase
         $this->assertEquals('ready', $room->fresh()->status); // Should still be ready (occupied is calculated dynamically)
 
         // Checkout guest
-        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkout");
+        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkout", [
+            'early_checkout_reason' => 'Leaving early due to business'
+        ]);
         $response->assertStatus(200);
 
         $this->assertEquals('checked_out', $guest->fresh()->status);
@@ -374,5 +376,220 @@ class RoomStatusTest extends TestCase
         
         $this->assertEquals('checked_in', $guest->fresh()->status);
         $this->assertEquals('ready', $room->fresh()->status);
+    }
+
+    public function test_dashboard_displays_today_expected_guests_for_authorized_users(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $userWithoutPermission = User::factory()->create();
+
+        $room = Room::create([
+            'room_number' => '112',
+            'type' => 'double',
+            'status' => 'ready',
+        ]);
+
+        // Expected guest checking in today
+        $todayExpectedGuest = Guest::create([
+            'registration_date' => \Carbon\Carbon::today(),
+            'name' => 'Today Expected Guest',
+            'total_person' => 2,
+            'nationality' => 'IDN',
+            'room_number' => '112',
+            'check_in_date' => \Carbon\Carbon::today(),
+            'check_out_date' => \Carbon\Carbon::today()->addDays(2),
+            'total_nights' => 2,
+            'rate' => 150000,
+            'payment_total' => 300000,
+            'type' => 'online',
+            'booking_id' => 'BK-TODAY',
+            'status' => 'expected',
+        ]);
+        $todayExpectedGuest->rooms()->sync([$room->id]);
+
+        // Expected guest checking in tomorrow
+        $tomorrowExpectedGuest = Guest::create([
+            'registration_date' => \Carbon\Carbon::today(),
+            'name' => 'Tomorrow Expected Guest',
+            'total_person' => 1,
+            'nationality' => 'USA',
+            'room_number' => '112',
+            'check_in_date' => \Carbon\Carbon::tomorrow(),
+            'check_out_date' => \Carbon\Carbon::tomorrow()->addDays(2),
+            'total_nights' => 2,
+            'rate' => 150000,
+            'payment_total' => 300000,
+            'type' => 'online',
+            'booking_id' => 'BK-TOMORROW',
+            'status' => 'expected',
+        ]);
+        $tomorrowExpectedGuest->rooms()->sync([$room->id]);
+
+        // Access dashboard as admin - should see today's expected guest, but not tomorrow's
+        $response = $this->actingAs($admin)->get('/dashboard');
+        $response->assertStatus(200);
+        $response->assertSee('Today Expected Guest');
+        $response->assertDontSee('Tomorrow Expected Guest');
+        $response->assertSee('Rencana Kedatangan Tamu Hari Ini');
+
+        // Access dashboard as user without permission - should not see the list
+        $response = $this->actingAs($userWithoutPermission)->get('/dashboard');
+        $response->assertStatus(200);
+        $response->assertDontSee('Today Expected Guest');
+        $response->assertDontSee('Rencana Kedatangan Tamu Hari Ini');
+    }
+
+    public function test_normal_checkout_does_not_require_reason(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '113',
+            'type' => 'double',
+            'status' => 'ready',
+        ]);
+
+        $guest = Guest::create([
+            'registration_date' => \Carbon\Carbon::today(),
+            'name' => 'Normal Checkout Guest',
+            'total_person' => 1,
+            'nationality' => 'USA',
+            'room_number' => '113',
+            'check_in_date' => \Carbon\Carbon::yesterday(),
+            'check_out_date' => \Carbon\Carbon::today(), // Scheduled checkout today
+            'total_nights' => 1,
+            'rate' => 150000,
+            'payment_total' => 150000,
+            'type' => 'walk_in',
+            'status' => 'checked_in',
+        ]);
+        $guest->rooms()->sync([$room->id]);
+
+        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkout");
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+            'message' => 'Tamu berhasil check-out.'
+        ]);
+
+        $this->assertEquals('checked_out', $guest->fresh()->status);
+        $this->assertNull($guest->fresh()->early_checkout_reason);
+    }
+
+    public function test_early_checkout_without_reason_fails(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '114',
+            'type' => 'double',
+            'status' => 'ready',
+        ]);
+
+        $guest = Guest::create([
+            'registration_date' => \Carbon\Carbon::today(),
+            'name' => 'Early Checkout Guest',
+            'total_person' => 1,
+            'nationality' => 'USA',
+            'room_number' => '114',
+            'check_in_date' => \Carbon\Carbon::yesterday(),
+            'check_out_date' => \Carbon\Carbon::tomorrow(), // Scheduled checkout tomorrow (early!)
+            'total_nights' => 2,
+            'rate' => 150000,
+            'payment_total' => 300000,
+            'type' => 'walk_in',
+            'status' => 'checked_in',
+        ]);
+        $guest->rooms()->sync([$room->id]);
+
+        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkout");
+        $response->assertStatus(422);
+        $response->assertJson([
+            'success' => false,
+            'requires_reason' => true,
+            'message' => 'Tamu melakukan check-out lebih awal dari jadwal yang direncanakan. Harap berikan alasan.'
+        ]);
+
+        $this->assertEquals('checked_in', $guest->fresh()->status); // Still checked in
+    }
+
+    public function test_early_checkout_with_reason_succeeds(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '115',
+            'type' => 'double',
+            'status' => 'ready',
+        ]);
+
+        $guest = Guest::create([
+            'registration_date' => \Carbon\Carbon::today(),
+            'name' => 'Early Checkout Guest 2',
+            'total_person' => 1,
+            'nationality' => 'USA',
+            'room_number' => '115',
+            'check_in_date' => \Carbon\Carbon::yesterday(),
+            'check_out_date' => \Carbon\Carbon::tomorrow(), // Scheduled checkout tomorrow (early!)
+            'total_nights' => 2,
+            'rate' => 150000,
+            'payment_total' => 300000,
+            'type' => 'walk_in',
+            'status' => 'checked_in',
+        ]);
+        $guest->rooms()->sync([$room->id]);
+
+        $response = $this->actingAs($user)->patch("/guests/{$guest->id}/checkout", [
+            'early_checkout_reason' => 'Emergency family trip',
+        ]);
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+            'message' => 'Tamu berhasil check-out.'
+        ]);
+
+        $this->assertEquals('checked_out', $guest->fresh()->status);
+        $this->assertEquals('Emergency family trip', $guest->fresh()->early_checkout_reason);
+    }
+
+    public function test_only_admin_can_delete_hotel_logo(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $staff = User::factory()->create();
+        $staff->assignRole('user');
+
+        // Set a mock logo
+        \App\Models\Setting::setValue('hotel_logo', 'storage/logos/mock.png');
+
+        // Attempting to delete logo as staff (non-admin) should be blocked with 403 (JSON) or 302 (Redirect)
+        $response = $this->actingAs($staff)->postJson('/admin/settings/delete-logo');
+        $response->assertStatus(403);
+
+        // Attempting to delete logo as admin should succeed
+        $response = $this->actingAs($admin)->post('/admin/settings/delete-logo');
+        $response->assertStatus(200);
+        $response->assertJson([
+            'success' => true,
+            'message' => 'Logo hotel berhasil dihapus.'
+        ]);
+
+        $this->assertNull(\App\Models\Setting::getValue('hotel_logo'));
     }
 }

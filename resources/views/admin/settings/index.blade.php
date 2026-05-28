@@ -92,6 +92,13 @@
 
                     <div class="mt-3 text-center">
                         <span class="badge badge-secondary" id="previewBadge">Current Logo</span>
+                        @if($hotelLogo)
+                            <div class="mt-2" id="deleteLogoBtnContainer">
+                                <button type="button" class="btn btn-outline-danger btn-sm font-weight-bold animate-pulse" id="btnHapusLogo">
+                                    <i class="fas fa-trash-alt mr-1"></i> Hapus Logo
+                                </button>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -150,6 +157,49 @@ $(document).ready(function() {
             error: function(xhr) {
                 btn.prop('disabled', false).html(origText);
                 handleAjaxError(xhr);
+            }
+        });
+    });
+
+    // 4. Hapus Logo via AJAX
+    $('#btnHapusLogo').on('click', function() {
+        Swal.fire({
+            title: 'Hapus Logo Hotel?',
+            text: 'Logo hotel saat ini akan dihapus dan kembali ke ikon default.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#e74a3b',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, Hapus!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                Swal.fire({
+                    title: 'Memproses...',
+                    text: 'Sedang menghapus logo...',
+                    allowOutsideClick: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+
+                $.ajax({
+                    url: "{{ route('admin.settings.deleteLogo') }}",
+                    type: 'POST',
+                    success: function(res) {
+                        if (res.success) {
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: res.message,
+                                icon: 'success',
+                                timer: 1200,
+                                showConfirmButton: false
+                            });
+                            setTimeout(() => window.location.reload(), 1200);
+                        }
+                    },
+                    error: handleAjaxError
+                });
             }
         });
     });

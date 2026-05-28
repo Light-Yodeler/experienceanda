@@ -6,8 +6,18 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Dashboard — {{ $hotelName }}</title>
 
+    @if($hotelLogo)
+        <link rel="shortcut icon" href="{{ asset($hotelLogo) }}" type="image/x-icon">
+        <link rel="icon" href="{{ asset($hotelLogo) }}" type="image/x-icon">
+    @else
+        <link rel="shortcut icon" href="{{ asset('favicon.ico') }}" type="image/x-icon">
+        <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon">
+    @endif
+
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <!-- SweetAlert2 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 
     <style>
@@ -163,6 +173,85 @@
         </div>
     </div>
 
+    @can('view-guests')
+    <!-- Tamu Rencana Check-in Hari Ini -->
+    <div class="card shadow-sm border-0 mb-4" style="border-radius: .75rem;">
+        <div class="card-header bg-white border-0 py-3 d-flex align-items-center justify-content-between">
+            <h5 class="m-0 font-weight-bold text-dark">
+                <i class="fas fa-clock text-warning mr-2"></i>Rencana Kedatangan Tamu Hari Ini
+            </h5>
+            <span class="badge badge-warning text-dark font-weight-bold px-3 py-2" style="border-radius: 20px;">
+                {{ $todayExpectedGuests->count() }} Tamu Dijadwalkan
+            </span>
+        </div>
+        <div class="card-body p-0">
+            @if($todayExpectedGuests->isEmpty())
+                <div class="text-center py-5">
+                    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 24 24' fill='none' stroke='%23d1d3e2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'%3E%3C/path%3E%3Ccircle cx='9' cy='7' r='4'%3E%3C/circle%3E%3Cpath d='M23 21v-2a4 4 0 0 0-3-3.87'%3E%3C/path%3E%3Cpath d='M16 3.13a4 4 0 0 1 0 7.75'%3E%3C/path%3E%3C/svg%3E" alt="No expected guests" class="mb-3" style="opacity: 0.8; max-height: 80px;">
+                    <h6 class="text-muted font-weight-bold">Tidak Ada Rencana Check-in Hari Ini</h6>
+                    <p class="text-muted small mb-0">Semua tamu terjadwal check-in hari ini sudah masuk atau belum ada registrasi baru.</p>
+                </div>
+            @else
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" style="font-size: .9rem;">
+                        <thead class="bg-light text-muted uppercase font-weight-bold" style="font-size: .75rem; letter-spacing: 0.5px;">
+                            <tr>
+                                <th class="border-0 pl-4 py-3">Nama Tamu</th>
+                                <th class="border-0 py-3">Tipe</th>
+                                <th class="border-0 py-3">Booking ID</th>
+                                <th class="border-0 py-3">Negara</th>
+                                <th class="border-0 py-3">Kamar yang Disiapkan</th>
+                                <th class="border-0 py-3">Jumlah Pax</th>
+                                <th class="border-0 text-center pr-4 py-3" style="width: 150px;">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($todayExpectedGuests as $guest)
+                                <tr>
+                                    <td class="pl-4 py-3 font-weight-bold text-dark">
+                                        {{ $guest->name }}
+                                        @if($guest->notes)
+                                            <br>
+                                            <small class="text-info font-weight-bold" title="Catatan">
+                                                <i class="fas fa-sticky-note mr-1"></i>{{ $guest->notes }}
+                                            </small>
+                                        @endif
+                                    </td>
+                                    <td class="py-3">
+                                        @if($guest->type === 'online')
+                                            <span class="badge badge-info"><i class="fas fa-globe mr-1"></i>Online</span>
+                                        @else
+                                            <span class="badge badge-warning text-dark"><i class="fas fa-walking mr-1"></i>Walk-in</span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3">
+                                        <code class="text-primary font-weight-bold">{{ $guest->booking_id ?? '-' }}</code>
+                                    </td>
+                                    <td class="py-3">{{ $guest->nationality }}</td>
+                                    <td class="py-3">
+                                        @foreach($guest->rooms as $room)
+                                            <span class="badge badge-secondary px-2 py-1 font-weight-bold">Kamar {{ $room->room_number }}</span>
+                                        @endforeach
+                                    </td>
+                                    <td class="py-3"><span class="font-weight-bold text-dark">{{ $guest->total_person }}</span> Pax</td>
+                                    <td class="text-center pr-4 py-3">
+                                        <button class="btn btn-success btn-sm btn-block btn-checkin font-weight-bold" 
+                                                data-id="{{ $guest->id }}" 
+                                                data-name="{{ $guest->name }}"
+                                                data-rooms="{{ $guest->rooms->pluck('room_number')->implode(', ') }}">
+                                            <i class="fas fa-sign-in-alt mr-1"></i> Check-in
+                                        </button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+    </div>
+    @endcan
+
     <!-- Info Cards -->
     <div class="row">
         <div class="col-md-4 mb-4">
@@ -257,5 +346,73 @@
 
 <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
 <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.bundle.min.js"></script>
+<!-- SweetAlert2 -->
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+    $(document).ready(function() {
+        $.ajaxSetup({
+            headers: {
+                'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+            }
+        });
+
+        $('.btn-checkin').on('click', function() {
+            const id = $(this).data('id');
+            const name = $(this).data('name');
+            const rooms = $(this).data('rooms');
+
+            Swal.fire({
+                title: 'Konfirmasi Check-in',
+                html: `Apakah tamu <strong>${name}</strong> (Kamar: ${rooms}) telah tiba dan bersiap untuk check-in sekarang?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#28a745',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Ya, Check-in sekarang!',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    Swal.fire({
+                        title: 'Memproses...',
+                        text: 'Sedang mendaftarkan check-in tamu...',
+                        allowOutsideClick: false,
+                        didOpen: () => {
+                            Swal.showLoading();
+                        }
+                    });
+
+                    $.ajax({
+                        url: `/guests/${id}/checkin`,
+                        type: 'PATCH',
+                        success: function(res) {
+                            if (res.success) {
+                                Swal.fire({
+                                    title: 'Berhasil!',
+                                    text: res.message,
+                                    icon: 'success',
+                                    timer: 1500,
+                                    showConfirmButton: false
+                                });
+                                setTimeout(() => window.location.reload(), 1500);
+                            }
+                        },
+                        error: function(xhr) {
+                            let msg = 'Terjadi kesalahan saat memproses check-in.';
+                            if (xhr.responseJSON && xhr.responseJSON.message) {
+                                msg = xhr.responseJSON.message;
+                            }
+                            Swal.fire({
+                                title: 'Gagal!',
+                                text: msg,
+                                icon: 'error',
+                                confirmButtonColor: '#4e73df'
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    });
+</script>
 </body>
 </html>

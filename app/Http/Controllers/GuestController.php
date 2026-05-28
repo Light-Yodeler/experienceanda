@@ -76,6 +76,9 @@ class GuestController extends Controller
                     $statusBadge = '<span class="badge badge-warning text-dark"><i class="fas fa-clock mr-1"></i>Akan Check-In</span>';
                 } else {
                     $statusBadge = '<span class="badge badge-secondary"><i class="fas fa-history mr-1"></i>Checked Out</span>';
+                    if ($guest->early_checkout_reason) {
+                        $statusBadge .= '<br><small class="text-danger font-weight-bold" title="Alasan: ' . htmlspecialchars($guest->early_checkout_reason) . '"><i class="fas fa-exclamation-triangle mr-1"></i>Awal: ' . htmlspecialchars(\Illuminate\Support\Str::limit($guest->early_checkout_reason, 15)) . '</small>';
+                    }
                 }
 
                 // Format Currency Rupiah/General IDR style, or just prefix with Rp/currency
@@ -413,7 +416,7 @@ class GuestController extends Controller
     /**
      * Perform quick check-out for a guest.
      */
-    public function checkout(Guest $guest)
+    public function checkout(Request $request, Guest $guest)
     {
         if ($guest->status === 'checked_out') {
             return response()->json([
@@ -422,9 +425,29 @@ class GuestController extends Controller
             ], 422);
         }
 
-        $guest->update([
+        // Check if early checkout
+        $isEarly = Carbon::today()->lt($guest->check_out_date);
+
+        if ($isEarly && !$request->filled('early_checkout_reason')) {
+            return response()->json([
+                'success' => false,
+                'requires_reason' => true,
+                'message' => 'Tamu melakukan check-out lebih awal dari jadwal yang direncanakan. Harap berikan alasan.'
+            ], 422);
+        }
+
+        $updateData = [
             'status' => 'checked_out'
-        ]);
+        ];
+
+        if ($isEarly) {
+            $request->validate([
+                'early_checkout_reason' => 'required|string|max:255'
+            ]);
+            $updateData['early_checkout_reason'] = $request->input('early_checkout_reason');
+        }
+
+        $guest->update($updateData);
 
         // Mark associated rooms as dirty (not ready) and clear notes
         foreach ($guest->rooms as $room) {

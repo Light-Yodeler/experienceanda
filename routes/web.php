@@ -20,7 +20,14 @@ Route::get('/', function () {
 
 // Dashboard user biasa
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    $todayExpectedGuests = collect();
+    if (auth()->user()->can('view-guests') || auth()->user()->hasRole('admin')) {
+        $todayExpectedGuests = \App\Models\Guest::with('rooms')
+            ->whereDate('check_in_date', \Carbon\Carbon::today())
+            ->where('status', 'expected')
+            ->get();
+    }
+    return view('dashboard', compact('todayExpectedGuests'));
 })->middleware(['auth'])->name('dashboard');
 
 // Admin Panel
@@ -54,6 +61,7 @@ Route::prefix('admin')
         // Settings
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
+        Route::post('/settings/delete-logo', [SettingController::class, 'deleteLogo'])->name('settings.deleteLogo');
     });
 
 // Guest management (accessible by admin or user with view-guests permission)
