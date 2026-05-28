@@ -1,0 +1,16 @@
+
+{
+  "hooks": [
+    {
+      "hook_name": "rtk-token-killer",
+      "trigger": "pre_tool_execution",
+      "filter": {
+        "tool": "bash"
+      },
+      "action": {
+        "type": "modify_command",
+        "wrapper": "rtk"
+      }
+    }
+  ]
+}
