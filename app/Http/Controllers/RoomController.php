@@ -12,28 +12,38 @@ class RoomController extends Controller
      */
     public function index()
     {
-        // Load all rooms and eager-load their active (checked-in) guests
+        // Load all rooms and eager-load their active (checked-in) or expected guests
         $rooms = Room::with(['guests' => function ($query) {
-            $query->where('status', 'checked_in');
+            $query->whereIn('status', ['checked_in', 'expected']);
         }])->orderBy('room_number', 'asc')->get();
 
         // Calculate statistics
         $totalRooms = $rooms->count();
         $occupiedCount = 0;
+        $reservedCount = 0;
         $dirtyCount = 0;
 
         $doubleTotal = 0;
         $doubleOccupied = 0;
+        $doubleReserved = 0;
         $doubleDirty = 0;
 
         $twinTotal = 0;
         $twinOccupied = 0;
+        $twinReserved = 0;
         $twinDirty = 0;
 
         foreach ($rooms as $room) {
-            $isOccupied = $room->guests->isNotEmpty();
+            $activeGuest = $room->guests->firstWhere('status', 'checked_in');
+            $expectedGuest = $room->guests->firstWhere('status', 'expected');
+
+            $isOccupied = !is_null($activeGuest);
+            $isReserved = !is_null($expectedGuest);
+
             if ($isOccupied) {
                 $occupiedCount++;
+            } elseif ($isReserved) {
+                $reservedCount++;
             } elseif ($room->status === 'dirty') {
                 $dirtyCount++;
             }
@@ -42,6 +52,8 @@ class RoomController extends Controller
                 $doubleTotal++;
                 if ($isOccupied) {
                     $doubleOccupied++;
+                } elseif ($isReserved) {
+                    $doubleReserved++;
                 } elseif ($room->status === 'dirty') {
                     $doubleDirty++;
                 }
@@ -49,28 +61,33 @@ class RoomController extends Controller
                 $twinTotal++;
                 if ($isOccupied) {
                     $twinOccupied++;
+                } elseif ($isReserved) {
+                    $twinReserved++;
                 } elseif ($room->status === 'dirty') {
                     $twinDirty++;
                 }
             }
         }
 
-        $availableCount = $totalRooms - $occupiedCount - $dirtyCount;
-        $doubleAvailable = $doubleTotal - $doubleOccupied - $doubleDirty;
-        $twinAvailable = $twinTotal - $twinOccupied - $twinDirty;
+        $availableCount = $totalRooms - $occupiedCount - $reservedCount - $dirtyCount;
+        $doubleAvailable = $doubleTotal - $doubleOccupied - $doubleReserved - $doubleDirty;
+        $twinAvailable = $twinTotal - $twinOccupied - $twinReserved - $twinDirty;
 
         $stats = [
             'total' => $totalRooms,
             'available' => $availableCount, // Vacant & Ready
             'occupied' => $occupiedCount,   // Occupied
+            'reserved' => $reservedCount,   // Reserved / Expected
             'dirty' => $dirtyCount,         // Vacant & Dirty
             'double_total' => $doubleTotal,
             'double_available' => $doubleAvailable,
             'double_occupied' => $doubleOccupied,
+            'double_reserved' => $doubleReserved,
             'double_dirty' => $doubleDirty,
             'twin_total' => $twinTotal,
             'twin_available' => $twinAvailable,
             'twin_occupied' => $twinOccupied,
+            'twin_reserved' => $twinReserved,
             'twin_dirty' => $twinDirty,
         ];
 

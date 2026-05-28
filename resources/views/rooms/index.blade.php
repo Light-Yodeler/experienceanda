@@ -103,6 +103,9 @@
                 <label class="btn btn-outline-success btn-sm filter-status-btn" data-status="ready">
                     <input type="radio" name="filter_status"> Kosong (Ready)
                 </label>
+                <label class="btn btn-outline-info btn-sm filter-status-btn" data-status="reserved">
+                    <input type="radio" name="filter_status"> Rencana Check-in
+                </label>
                 <label class="btn btn-outline-warning btn-sm filter-status-btn" data-status="dirty">
                     <input type="radio" name="filter_status"> Kosong (Kotor)
                 </label>
@@ -114,6 +117,7 @@
         
         <div>
             <span class="badge badge-success px-2 py-1 mr-2"><i class="fas fa-check-circle mr-1"></i> Ready (Bersih)</span>
+            <span class="badge badge-info px-2 py-1 mr-2" style="background-color: #17a2b8 !important; color: #fff;"><i class="fas fa-clock mr-1"></i> Rencana Check-in</span>
             <span class="badge badge-warning px-2 py-1 mr-2"><i class="fas fa-broom mr-1"></i> Kotor</span>
             <span class="badge badge-danger px-2 py-1"><i class="fas fa-user-friends mr-1"></i> Terisi (Occupied)</span>
         </div>
@@ -124,13 +128,25 @@
 <div class="row" id="roomGrid">
     @foreach($rooms as $room)
         @php 
-            $isOccupied = $room->guests->isNotEmpty();
-            $activeGuest = $isOccupied ? $room->guests->first() : null;
+            $activeGuest = $room->guests->firstWhere('status', 'checked_in');
+            $expectedGuest = $room->guests->firstWhere('status', 'expected');
+            
+            $isOccupied = !is_null($activeGuest);
+            $isExpected = !is_null($expectedGuest);
+            
+            $statusStr = 'ready';
+            if ($isOccupied) {
+                $statusStr = 'occupied';
+            } elseif ($isExpected) {
+                $statusStr = 'reserved';
+            } elseif ($room->status === 'dirty') {
+                $statusStr = 'dirty';
+            }
         @endphp
         
         <div class="col-xl-3 col-lg-4 col-md-6 mb-4 room-card-container" 
              data-type="{{ $room->type }}" 
-             data-status="{{ $isOccupied ? 'occupied' : ($room->status === 'dirty' ? 'dirty' : 'ready') }}">
+             data-status="{{ $statusStr }}">
              
              @if($isOccupied)
                 <!-- Occupied Room Card -->
@@ -161,6 +177,41 @@
                                 <span class="small text-danger font-weight-bold"><i class="fas fa-calendar-times mr-1"></i> Out: {{ $activeGuest->check_out_date->format('d M Y') }}</span>
                                 <span class="badge badge-danger">Occupied</span>
                             </div>
+                        </div>
+                    </div>
+                </div>
+             @elseif($isExpected)
+                <!-- Reserved / Expected Room Card -->
+                <div class="card room-card border-left-info shadow h-100 room-reserved" style="border-left-color: #17a2b8 !important;">
+                    <div class="card-body p-3 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h3 class="room-number font-weight-bold text-info mb-0">No. {{ $room->room_number }}</h3>
+                                <span class="badge badge-{{ $room->type === 'double' ? 'primary' : 'warning' }} text-uppercase">
+                                    {{ $room->type }}
+                                </span>
+                            </div>
+                            <hr class="my-2">
+                            <div class="guest-info">
+                                <p class="mb-1 text-xs text-info font-weight-bold">RENCANA CHECK-IN</p>
+                                <h6 class="font-weight-bold text-dark mb-1"><i class="fas fa-user mr-1 text-muted"></i> {{ htmlspecialchars($expectedGuest->name) }}</h6>
+                                <p class="mb-1 text-muted small"><i class="fas fa-ticket-alt mr-1"></i> {{ $expectedGuest->booking_id ?? 'Walk-in' }}</p>
+                                <p class="mb-1 text-muted small"><i class="fas fa-users mr-1"></i> {{ $expectedGuest->total_person }} Pax ({{ htmlspecialchars($expectedGuest->nationality) }})</p>
+                                @if($expectedGuest->notes)
+                                    <div class="alert alert-info py-1 px-2 my-1 small text-left" style="font-size:0.75rem; border-radius:0.4rem; border: 1px solid #bee5eb; background-color: #f0fafd; color: #0c5460;">
+                                        <i class="fas fa-sticky-note text-info mr-1"></i> {{ htmlspecialchars($expectedGuest->notes) }}
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-2 border-top">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="small text-info font-weight-bold"><i class="fas fa-calendar-check mr-1"></i> In: {{ $expectedGuest->check_in_date->format('d M Y') }}</span>
+                                <span class="badge badge-info">Reserved</span>
+                            </div>
+                            <button class="btn btn-info btn-xs font-weight-bold btn-block btn-checkin-expected" data-id="{{ $expectedGuest->id }}">
+                                <i class="fas fa-sign-in-alt mr-1"></i> Check-in Tamu Ini
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -263,6 +314,15 @@
 
     .room-dirty:hover {
         background-color: #fffdf5;
+    }
+
+    .room-reserved {
+        border-left: 5px solid #17a2b8 !important;
+        background-color: #fff;
+    }
+
+    .room-reserved:hover {
+        background-color: #f5fcfd;
     }
 
     .room-occupied {
@@ -415,6 +475,50 @@ $(document).ready(function() {
                     },
                     error: function(xhr) {
                         Swal.fire('Error', 'Gagal memperbarui status kamar.', 'error');
+                    }
+                });
+            }
+        });
+    });
+
+    // Check-in Expected Guest from Board
+    $('.btn-checkin-expected').on('click', function(e) {
+        e.preventDefault();
+        const id = $(this).data('id');
+
+        Swal.fire({
+            title: 'Konfirmasi Check-in',
+            text: 'Apakah tamu ini telah tiba dan bersiap untuk check-in sekarang?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#28a745',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, Check-in sekarang!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.ajax({
+                    url: `/guests/${id}/checkin`,
+                    type: 'POST',
+                    data: {
+                        _method: 'PATCH',
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(res) {
+                        if (res.success) {
+                            Swal.fire({
+                                title: 'Berhasil!',
+                                text: res.message,
+                                icon: 'success',
+                                timer: 1500,
+                                showConfirmButton: false
+                            });
+                            setTimeout(() => window.location.reload(), 1000);
+                        }
+                    },
+                    error: function(xhr) {
+                        const msg = xhr.responseJSON ? xhr.responseJSON.message : 'Gagal memproses check-in.';
+                        Swal.fire('Gagal', msg, 'error');
                     }
                 });
             }
