@@ -9,6 +9,8 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\RoomController;
 use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\Admin\BankAccountController;
 
 // Auth routes dari Breeze
 require __DIR__.'/auth.php';
@@ -62,6 +64,13 @@ Route::prefix('admin')
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
         Route::post('/settings/delete-logo', [SettingController::class, 'deleteLogo'])->name('settings.deleteLogo');
+
+        // Bank Accounts
+        Route::get('/bank-accounts', [BankAccountController::class, 'index'])->name('bank-accounts.index');
+        Route::post('/bank-accounts', [BankAccountController::class, 'store'])->name('bank-accounts.store');
+        Route::get('/bank-accounts/{bankAccount}', [BankAccountController::class, 'show'])->name('bank-accounts.show');
+        Route::put('/bank-accounts/{bankAccount}', [BankAccountController::class, 'update'])->name('bank-accounts.update');
+        Route::delete('/bank-accounts/{bankAccount}', [BankAccountController::class, 'destroy'])->name('bank-accounts.destroy');
     });
 
 // Guest management (accessible by admin or user with view-guests permission)
@@ -78,7 +87,23 @@ Route::middleware(['auth', 'role_or_permission:admin|view-guests'])->group(funct
 // Room availability & Reports (accessible by all authenticated users)
 Route::middleware(['auth'])->group(function () {
     Route::get('/room-availability', [RoomController::class, 'index'])->name('rooms.index');
+    Route::get('/api/rooms/availability', [RoomController::class, 'checkAvailability'])->name('rooms.checkAvailability');
     Route::patch('/rooms/{room}/status', [RoomController::class, 'updateStatus'])->name('rooms.updateStatus');
     Route::get('/reports/rooms', [ReportController::class, 'roomReport'])->name('reports.rooms');
     Route::get('/reports/rooms/export', [ReportController::class, 'exportExcel'])->name('reports.rooms.export');
+});
+
+// Invoice management
+Route::middleware(['auth', 'role_or_permission:admin|view-invoices'])->group(function () {
+    Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('/invoices/create', [InvoiceController::class, 'create'])->name('invoices.create');
+    Route::post('/invoices', [InvoiceController::class, 'store'])->name('invoices.store');
+    Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+    Route::get('/invoices/{invoice}/print', [InvoiceController::class, 'print'])->name('invoices.print');
+    Route::get('/invoices/{invoice}/edit', [InvoiceController::class, 'edit'])->name('invoices.edit');
+    Route::put('/invoices/{invoice}', [InvoiceController::class, 'update'])->name('invoices.update');
+    Route::delete('/invoices/{invoice}', [InvoiceController::class, 'destroy'])->name('invoices.destroy');
+    
+    // API to fetch guest details for autofilling invoice
+    Route::get('/api/guests/{guest}/billing-details', [InvoiceController::class, 'getGuestBillingDetails']);
 });

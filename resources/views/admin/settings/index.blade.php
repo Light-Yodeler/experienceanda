@@ -30,6 +30,45 @@
                         <small class="form-text text-muted">Nama ini akan ditampilkan pada Halaman Login, Dashboard, Sidebar, dan Judul Halaman secara global.</small>
                     </div>
 
+                    <!-- Hotel/Company Initials -->
+                    <div class="form-group mb-4">
+                        <label for="hotel_initials" class="font-weight-bold text-dark">Inisial Hotel / Perusahaan <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text"><i class="fas fa-signature"></i></span>
+                            </div>
+                            <input type="text" class="form-control" id="hotel_initials" name="hotel_initials" 
+                                   value="{{ $hotelInitials }}" placeholder="Contoh: ABR" required maxlength="10">
+                        </div>
+                        <small class="form-text text-muted">Inisial ini akan digunakan sebagai awalan pada nomor invoice (misal: INV-<b>ABR</b>-ROOM-...).</small>
+                    </div>
+
+                    <!-- Hotel/Company Address -->
+                    <div class="form-group mb-4">
+                        <label for="hotel_address" class="font-weight-bold text-dark">Alamat Hotel / Perusahaan <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text"><i class="fas fa-map-marker-alt"></i></span>
+                            </div>
+                            <input type="text" class="form-control" id="hotel_address" name="hotel_address" 
+                                   value="{{ $hotelAddress }}" placeholder="Contoh: Jl. Raya Toyapakeh, Nusa Penida, Bali" required>
+                        </div>
+                        <small class="form-text text-muted">Alamat ini akan dicetak di bagian header atas invoice tagihan hotel dan restoran.</small>
+                    </div>
+
+                    <!-- Hotel/Company Phone -->
+                    <div class="form-group mb-4">
+                        <label for="hotel_phone" class="font-weight-bold text-dark">Nomor Telepon Hotel / Perusahaan <span class="text-danger">*</span></label>
+                        <div class="input-group">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text"><i class="fas fa-phone"></i></span>
+                            </div>
+                            <input type="text" class="form-control" id="hotel_phone" name="hotel_phone" 
+                                   value="{{ $hotelPhone }}" placeholder="Contoh: +62 812-3456-7890" required>
+                        </div>
+                        <small class="form-text text-muted">Nomor telepon ini akan dicetak di bagian header atas invoice tagihan hotel dan restoran.</small>
+                    </div>
+
                     <!-- Hotel/Company Copyright -->
                     <div class="form-group mb-4">
                         <label for="hotel_copyright" class="font-weight-bold text-dark">Teks Hak Cipta (Copyright) <span class="text-danger">*</span></label>

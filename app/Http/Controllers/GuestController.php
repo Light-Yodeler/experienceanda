@@ -16,7 +16,7 @@ class GuestController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = Guest::with('creator', 'rooms');
+            $query = Guest::with('creator', 'rooms', 'invoices');
 
             // Filter by Status
             if ($status = $request->input('status')) {
@@ -89,10 +89,14 @@ class GuestController extends Controller
                 $creatorName = $guest->creator ? htmlspecialchars($guest->creator->name) : '<span class="text-muted">System</span>';
 
                 // Display notes under guest name if present
-                $nameHtml = htmlspecialchars($guest->name);
+                $nameHtml = htmlspecialchars($guest->formatted_name);
                 if ($guest->notes) {
                     $nameHtml .= '<br><small class="text-info font-weight-bold" title="Catatan"><i class="fas fa-sticky-note mr-1"></i>' . htmlspecialchars($guest->notes) . '</small>';
                 }
+
+                $roomInvoice = $guest->invoices->firstWhere('invoice_type', 'room');
+                $hasRoomInvoice = !is_null($roomInvoice);
+                $roomInvoiceId = $hasRoomInvoice ? $roomInvoice->id : null;
 
                 return [
                     'id' => $guest->id,
@@ -113,6 +117,8 @@ class GuestController extends Controller
                     'actions' => [
                         'id' => $guest->id,
                         'status' => $guest->status,
+                        'has_room_invoice' => $hasRoomInvoice,
+                        'room_invoice_id' => $roomInvoiceId,
                     ],
                 ];
             });
@@ -151,6 +157,7 @@ class GuestController extends Controller
     {
         $request->validate([
             'type' => ['required', 'string', 'in:online,walk_in'],
+            'title' => ['nullable', 'string', 'in:Mr.,Mrs.,Ms.'],
             'name' => ['required', 'string', 'max:255'],
             'total_person' => ['required', 'integer', 'min:1'],
             'booking_id' => ['required_if:type,online', 'nullable', 'string', 'max:255'],
@@ -165,11 +172,27 @@ class GuestController extends Controller
         ]);
 
         $status = $request->input('status', 'checked_in');
+        $inDate = Carbon::parse($request->check_in_date);
+        $outDate = Carbon::parse($request->check_out_date);
+
+        if ($status === 'checked_in' && Carbon::today()->lt($inDate)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tamu dengan status Checked In tidak boleh memiliki tanggal check-in di masa depan.'
+            ], 422);
+        }
 
         // Validate room availability and cleanliness
         $rooms = Room::whereIn('id', $request->rooms)->get();
         foreach ($rooms as $room) {
-            $isOccupied = $room->guests()->where('status', 'checked_in')->exists();
+            $isOccupied = $room->guests()
+                ->whereIn('status', ['checked_in', 'expected'])
+                ->where(function ($query) use ($inDate, $outDate) {
+                    $query->where('check_in_date', '<', $outDate)
+                          ->where('check_out_date', '>', $inDate);
+                })
+                ->exists();
+
             if ($isOccupied) {
                 return response()->json([
                     'success' => false,
@@ -183,9 +206,6 @@ class GuestController extends Controller
                 ], 422);
             }
         }
-
-        $inDate = Carbon::parse($request->check_in_date);
-        $outDate = Carbon::parse($request->check_out_date);
         
         // Hitung total malam (minimal 1 malam jika check-in & check-out di hari yang sama)
         $nights = $inDate->diffInDays($outDate, true);
@@ -201,6 +221,7 @@ class GuestController extends Controller
 
         $guest = Guest::create([
             'registration_date' => Carbon::today(),
+            'title' => $request->title,
             'name' => $request->name,
             'total_person' => $request->total_person,
             'booking_id' => $request->type === 'online' ? $request->booking_id : null,
@@ -266,6 +287,7 @@ class GuestController extends Controller
 
         $request->validate([
             'type' => ['required', 'string', 'in:online,walk_in'],
+            'title' => ['nullable', 'string', 'in:Mr.,Mrs.,Ms.'],
             'name' => ['required', 'string', 'max:255'],
             'total_person' => ['required', 'integer', 'min:1'],
             'booking_id' => ['required_if:type,online', 'nullable', 'string', 'max:255'],
@@ -280,15 +302,28 @@ class GuestController extends Controller
         ]);
 
         $status = $request->input('status', $guest->status);
+        $inDate = Carbon::parse($request->check_in_date);
+        $outDate = Carbon::parse($request->check_out_date);
 
-        // Validate room availability and cleanliness (excluding rooms already rented by this guest)
-        $currentRoomIds = $guest->rooms->pluck('id')->toArray();
+        if ($status === 'checked_in' && Carbon::today()->lt($inDate)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tamu dengan status Checked In tidak boleh memiliki tanggal check-in di masa depan.'
+            ], 422);
+        }
+
+        // Validate room availability and cleanliness (excluding the guest's own reservation from check)
         $rooms = Room::whereIn('id', $request->rooms)->get();
         foreach ($rooms as $room) {
-            if (in_array($room->id, $currentRoomIds)) {
-                continue;
-            }
-            $isOccupied = $room->guests()->where('status', 'checked_in')->exists();
+            $isOccupied = $room->guests()
+                ->where('guests.id', '!=', $guest->id)
+                ->whereIn('status', ['checked_in', 'expected'])
+                ->where(function ($query) use ($inDate, $outDate) {
+                    $query->where('check_in_date', '<', $outDate)
+                          ->where('check_out_date', '>', $inDate);
+                })
+                ->exists();
+
             if ($isOccupied) {
                 return response()->json([
                     'success' => false,
@@ -302,9 +337,6 @@ class GuestController extends Controller
                 ], 422);
             }
         }
-
-        $inDate = Carbon::parse($request->check_in_date);
-        $outDate = Carbon::parse($request->check_out_date);
         
         $nights = $inDate->diffInDays($outDate, true);
         $nights = max(1, $nights);
@@ -321,6 +353,7 @@ class GuestController extends Controller
         $oldRoomIds = $guest->rooms->pluck('id')->toArray();
 
         $guest->update([
+            'title' => $request->title,
             'name' => $request->name,
             'total_person' => $request->total_person,
             'booking_id' => $request->type === 'online' ? $request->booking_id : null,
@@ -377,6 +410,13 @@ class GuestController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Hanya tamu dengan status Rencana Check-In yang dapat melakukan check-in.'
+            ], 422);
+        }
+
+        if (Carbon::today()->lt($guest->check_in_date)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tanggal check-in belum tiba (Jadwal check-in: ' . $guest->check_in_date->format('d M Y') . '). Silakan edit tanggal check-in terlebih dahulu jika tamu ingin check-in lebih awal.'
             ], 422);
         }
 

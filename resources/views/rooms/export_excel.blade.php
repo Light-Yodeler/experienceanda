@@ -197,7 +197,7 @@
                 @foreach($guests as $guest)
                     <tr>
                         <td class="excel-date">{{ $guest->registration_date->format('d/m/Y') }}</td>
-                        <td class="excel-text" style="font-weight: bold;">{{ $guest->name }}</td>
+                        <td class="excel-text" style="font-weight: bold;">{{ $guest->formatted_name }}</td>
                         <td style="text-align: center;">{{ strtoupper($guest->type) }}</td>
                         <td class="excel-text">{{ $guest->booking_id ?? '-' }}</td>
                         <td class="excel-text" style="text-align: center; font-weight: bold;">{{ $guest->room_number }}</td>

@@ -122,4 +122,65 @@ class RoomController extends Controller
             'room' => $room
         ]);
     }
+
+    /**
+     * Check room availability for a given date range.
+     */
+    public function checkAvailability(Request $request)
+    {
+        $request->validate([
+            'check_in_date' => ['required', 'date'],
+            'check_out_date' => ['required', 'date', 'after_or_equal:check_in_date'],
+            'exclude_guest_id' => ['nullable', 'integer', 'exists:guests,id'],
+        ]);
+
+        $inDate = \Carbon\Carbon::parse($request->check_in_date);
+        $outDate = \Carbon\Carbon::parse($request->check_out_date);
+        $excludeGuestId = $request->exclude_guest_id;
+
+        $rooms = Room::with(['guests' => function ($query) use ($inDate, $outDate, $excludeGuestId) {
+            $query->whereIn('status', ['checked_in', 'expected'])
+                ->where(function ($q) use ($inDate, $outDate) {
+                    $q->where('check_in_date', '<', $outDate)
+                      ->where('check_out_date', '>', $inDate);
+                });
+            if ($excludeGuestId) {
+                $query->where('guests.id', '!=', $excludeGuestId);
+            }
+        }])->orderBy('room_number', 'asc')->get();
+
+        $availability = $rooms->map(function ($room) {
+            $overlappingGuest = $room->guests->first();
+            
+            $status = 'ready';
+            $label = '';
+            
+            if ($overlappingGuest) {
+                if ($overlappingGuest->status === 'checked_in') {
+                    $status = 'occupied';
+                    $label = 'Terisi (' . $overlappingGuest->name . ')';
+                } else {
+                    $status = 'expected';
+                    $label = 'Disiapkan (' . $overlappingGuest->name . ')';
+                }
+            } elseif ($room->status === 'dirty') {
+                $status = 'dirty';
+                $label = 'Kotor' . ($room->notes ? ' (' . $room->notes . ')' : '');
+            }
+
+            return [
+                'room_id' => $room->id,
+                'room_number' => $room->room_number,
+                'type' => $room->type,
+                'room_status' => $room->status,
+                'availability_status' => $status,
+                'label' => $label,
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $availability
+        ]);
+    }
 }

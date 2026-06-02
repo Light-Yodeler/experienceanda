@@ -162,7 +162,7 @@
                             <hr class="my-2">
                             <div class="guest-info">
                                 <p class="mb-1 text-xs text-muted font-weight-bold">TAMU MENGINAP</p>
-                                <h6 class="font-weight-bold text-dark mb-1"><i class="fas fa-user mr-1 text-muted"></i> {{ htmlspecialchars($activeGuest->name) }}</h6>
+                                <h6 class="font-weight-bold text-dark mb-1"><i class="fas fa-user mr-1 text-muted"></i> {{ htmlspecialchars($activeGuest->formatted_name) }}</h6>
                                 <p class="mb-1 text-muted small"><i class="fas fa-ticket-alt mr-1"></i> {{ $activeGuest->booking_id ?? 'Walk-in' }}</p>
                                 <p class="mb-1 text-muted small"><i class="fas fa-users mr-1"></i> {{ $activeGuest->total_person }} Pax ({{ htmlspecialchars($activeGuest->nationality) }})</p>
                                 @if($activeGuest->notes)
@@ -194,7 +194,7 @@
                             <hr class="my-2">
                             <div class="guest-info">
                                 <p class="mb-1 text-xs text-info font-weight-bold">RENCANA CHECK-IN</p>
-                                <h6 class="font-weight-bold text-dark mb-1"><i class="fas fa-user mr-1 text-muted"></i> {{ htmlspecialchars($expectedGuest->name) }}</h6>
+                                <h6 class="font-weight-bold text-dark mb-1"><i class="fas fa-user mr-1 text-muted"></i> {{ htmlspecialchars($expectedGuest->formatted_name) }}</h6>
                                 <p class="mb-1 text-muted small"><i class="fas fa-ticket-alt mr-1"></i> {{ $expectedGuest->booking_id ?? 'Walk-in' }}</p>
                                 <p class="mb-1 text-muted small"><i class="fas fa-users mr-1"></i> {{ $expectedGuest->total_person }} Pax ({{ htmlspecialchars($expectedGuest->nationality) }})</p>
                                 @if($expectedGuest->notes)

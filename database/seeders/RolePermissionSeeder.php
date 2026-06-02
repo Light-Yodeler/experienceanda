@@ -37,6 +37,11 @@ class RolePermissionSeeder extends Seeder
             'create-guests',
             'edit-guests',
             'delete-guests',
+            // Invoice management
+            'view-invoices',
+            'create-invoices',
+            'edit-invoices',
+            'delete-invoices',
         ];
 
         foreach ($permissions as $permission) {
@@ -49,12 +54,15 @@ class RolePermissionSeeder extends Seeder
         $adminRole = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
         $adminRole->syncPermissions(Permission::all());
 
-        // User: can manage guests, but not delete them or manage roles/users
+        // User: can manage guests and invoices, but not delete them or manage roles/users
         $userRole = Role::firstOrCreate(['name' => 'user', 'guard_name' => 'web']);
         $userRole->syncPermissions([
             'view-guests',
             'create-guests',
             'edit-guests',
+            'view-invoices',
+            'create-invoices',
+            'edit-invoices',
         ]);
 
         $this->command->info('Roles and permissions seeded successfully.');

@@ -209,7 +209,7 @@
                             @foreach($todayExpectedGuests as $guest)
                                 <tr>
                                     <td class="pl-4 py-3 font-weight-bold text-dark">
-                                        {{ $guest->name }}
+                                        {{ $guest->formatted_name }}
                                         @if($guest->notes)
                                             <br>
                                             <small class="text-info font-weight-bold" title="Catatan">
@@ -237,7 +237,7 @@
                                     <td class="text-center pr-4 py-3">
                                         <button class="btn btn-success btn-sm btn-block btn-checkin font-weight-bold" 
                                                 data-id="{{ $guest->id }}" 
-                                                data-name="{{ $guest->name }}"
+                                                data-name="{{ $guest->formatted_name }}"
                                                 data-rooms="{{ $guest->rooms->pluck('room_number')->implode(', ') }}">
                                             <i class="fas fa-sign-in-alt mr-1"></i> Check-in
                                         </button>

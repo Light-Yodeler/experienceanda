@@ -267,7 +267,7 @@
                                 @foreach($guests as $guest)
                                     <tr>
                                         <td>{{ $guest->registration_date->format('d M Y') }}</td>
-                                        <td class="font-weight-bold text-dark">{{ htmlspecialchars($guest->name) }}</td>
+                                        <td class="font-weight-bold text-dark">{{ htmlspecialchars($guest->formatted_name) }}</td>
                                         <td>
                                             @if($guest->type === 'online')
                                                 <span class="badge badge-info"><i class="fas fa-globe mr-1"></i>Online</span>

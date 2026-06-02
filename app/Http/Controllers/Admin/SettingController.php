@@ -26,11 +26,17 @@ class SettingController extends Controller
             'hotel_name' => ['required', 'string', 'max:255'],
             'hotel_logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,svg', 'max:2048'],
             'hotel_copyright' => ['required', 'string', 'max:255'],
+            'hotel_initials' => ['required', 'string', 'max:10'],
+            'hotel_address' => ['required', 'string', 'max:500'],
+            'hotel_phone' => ['required', 'string', 'max:50'],
         ]);
 
         // Update settings
         Setting::setValue('hotel_name', $request->hotel_name);
         Setting::setValue('hotel_copyright', $request->hotel_copyright);
+        Setting::setValue('hotel_initials', strtoupper($request->hotel_initials));
+        Setting::setValue('hotel_address', $request->hotel_address);
+        Setting::setValue('hotel_phone', $request->hotel_phone);
 
         // Handle hotel logo upload
         if ($request->hasFile('hotel_logo')) {

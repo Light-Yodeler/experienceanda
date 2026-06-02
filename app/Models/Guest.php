@@ -13,6 +13,7 @@ class Guest extends Model
 
     protected $fillable = [
         'registration_date',
+        'title',
         'name',
         'total_person',
         'booking_id',
@@ -52,5 +53,37 @@ class Guest extends Model
     public function rooms(): BelongsToMany
     {
         return $this->belongsToMany(Room::class, 'guest_room')->withTimestamps();
+    }
+
+    /**
+     * Get the invoices associated with this guest.
+     */
+    public function invoices(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /**
+     * Get the room invoice associated with this guest (should be at most one).
+     */
+    public function roomInvoice()
+    {
+        return $this->hasOne(Invoice::class)->where('invoice_type', 'room');
+    }
+
+    /**
+     * Get the restaurant invoices associated with this guest.
+     */
+    public function restoInvoices()
+    {
+        return $this->hasMany(Invoice::class)->where('invoice_type', 'restaurant');
+    }
+
+    /**
+     * Get the formatted guest name (with title prefix).
+     */
+    public function getFormattedNameAttribute(): string
+    {
+        return ($this->title ? $this->title . ' ' : '') . $this->name;
     }
 }

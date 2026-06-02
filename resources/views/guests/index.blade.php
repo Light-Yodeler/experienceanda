@@ -177,10 +177,13 @@
                         <div class="col-md-8 form-group">
                             <label for="name" class="font-weight-bold text-dark">Nama Tamu Utama <span class="text-danger">*</span></label>
                             <div class="input-group">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fas fa-user"></i></span>
-                                </div>
-                                <input type="text" class="form-control" id="name" name="name" placeholder="Nama lengkap sesuai identitas" required>
+                                <select class="form-control" id="title" name="title" style="max-width: 120px; border-top-right-radius: 0; border-bottom-right-radius: 0;">
+                                    <option value="">Tanpa Gelar</option>
+                                    <option value="Mr.">Mr.</option>
+                                    <option value="Mrs.">Mrs.</option>
+                                    <option value="Ms.">Ms.</option>
+                                </select>
+                                <input type="text" class="form-control" id="name" name="name" placeholder="Nama lengkap sesuai identitas" style="border-top-left-radius: 0; border-bottom-left-radius: 0;" required>
                             </div>
                         </div>
 
@@ -229,17 +232,19 @@
                                                        data-status="{{ $room->status }}">
                                                 <label class="custom-control-label text-dark font-weight-bold" for="room_{{ $room->id }}" style="font-size:0.8rem;">
                                                     {{ $room->room_number }} 
-                                                    @if($isOcc)
-                                                        <span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>
-                                                    @elseif($isExpected)
-                                                        <span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="Disiapkan untuk tamu: {{ $expectedGuest->name }}">Disiapkan ({{ $expectedGuest->name }})</span>
-                                                    @elseif($room->status === 'dirty')
-                                                        <span class="badge badge-warning text-xxs font-weight-normal ml-1" 
-                                                              style="font-size:0.6rem; padding: 0.15em 0.4em;"
-                                                              title="{{ $room->notes ?? 'Perlu dibersihkan' }}">
-                                                            Kotor{{ $room->notes ? ' (' . htmlspecialchars($room->notes) . ')' : '' }}
-                                                        </span>
-                                                    @endif
+                                                    <span class="room-status-badge-container" id="room_badge_container_{{ $room->id }}">
+                                                        @if($isOcc)
+                                                            <span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>
+                                                        @elseif($isExpected)
+                                                            <span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="Disiapkan untuk tamu: {{ $expectedGuest->formatted_name }}">Disiapkan ({{ $expectedGuest->formatted_name }})</span>
+                                                        @elseif($room->status === 'dirty')
+                                                            <span class="badge badge-warning text-xxs font-weight-normal ml-1" 
+                                                                  style="font-size:0.6rem; padding: 0.15em 0.4em;"
+                                                                  title="{{ $room->notes ?? 'Perlu dibersihkan' }}">
+                                                                Kotor{{ $room->notes ? ' (' . htmlspecialchars($room->notes) . ')' : '' }}
+                                                            </span>
+                                                        @endif
+                                                    </span>
                                                 </label>
                                             </div>
                                         @endforeach
@@ -262,17 +267,19 @@
                                                        data-status="{{ $room->status }}">
                                                 <label class="custom-control-label text-dark font-weight-bold" for="room_{{ $room->id }}" style="font-size:0.8rem;">
                                                     {{ $room->room_number }}
-                                                    @if($isOcc)
-                                                        <span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>
-                                                    @elseif($isExpected)
-                                                        <span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="Disiapkan untuk tamu: {{ $expectedGuest->name }}">Disiapkan ({{ $expectedGuest->name }})</span>
-                                                    @elseif($room->status === 'dirty')
-                                                        <span class="badge badge-warning text-xxs font-weight-normal ml-1" 
-                                                              style="font-size:0.6rem; padding: 0.15em 0.4em;"
-                                                              title="{{ $room->notes ?? 'Perlu dibersihkan' }}">
-                                                            Kotor{{ $room->notes ? ' (' . htmlspecialchars($room->notes) . ')' : '' }}
-                                                        </span>
-                                                    @endif
+                                                    <span class="room-status-badge-container" id="room_badge_container_{{ $room->id }}">
+                                                        @if($isOcc)
+                                                            <span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>
+                                                        @elseif($isExpected)
+                                                            <span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="Disiapkan untuk tamu: {{ $expectedGuest->formatted_name }}">Disiapkan ({{ $expectedGuest->formatted_name }})</span>
+                                                        @elseif($room->status === 'dirty')
+                                                            <span class="badge badge-warning text-xxs font-weight-normal ml-1" 
+                                                                  style="font-size:0.6rem; padding: 0.15em 0.4em;"
+                                                                  title="{{ $room->notes ?? 'Perlu dibersihkan' }}">
+                                                                Kotor{{ $room->notes ? ' (' . htmlspecialchars($room->notes) . ')' : '' }}
+                                                            </span>
+                                                        @endif
+                                                    </span>
                                                 </label>
                                             </div>
                                         @endforeach
@@ -453,7 +460,31 @@ $(document).ready(function() {
                         }
                     @endcan
 
-                    return `<div class="d-flex justify-content-center">${checkinBtn} ${checkoutBtn} ${editBtn} ${deleteBtn}</div>`;
+                    let invoiceRoomBtn = '';
+                    let invoiceRestoBtn = '';
+                    if (data.status === 'expected' || data.status === 'checked_in' || data.status === 'checked_out') {
+                        if (data.has_room_invoice) {
+                            invoiceRoomBtn = `
+                                <a href="/invoices/${data.room_invoice_id}" class="btn btn-info btn-sm mr-1" title="Lihat Invoice Kamar">
+                                    <i class="fas fa-file-invoice text-white"></i> Kamar
+                                </a>
+                            `;
+                        } else {
+                            invoiceRoomBtn = `
+                                <a href="/invoices/create?type=room&guest_id=${data.id}" class="btn btn-outline-info btn-sm mr-1" title="Buat Invoice Kamar">
+                                    <i class="fas fa-file-invoice"></i> Kamar
+                                </a>
+                            `;
+                        }
+
+                        invoiceRestoBtn = `
+                            <a href="/invoices/create?type=restaurant&guest_id=${data.id}" class="btn btn-outline-warning btn-sm mr-1 text-dark" title="Buat Invoice Restoran">
+                                <i class="fas fa-utensils"></i> Resto
+                            </a>
+                        `;
+                    }
+
+                    return `<div class="d-flex justify-content-center">${checkinBtn} ${checkoutBtn} ${invoiceRoomBtn} ${invoiceRestoBtn} ${editBtn} ${deleteBtn}</div>`;
                 }
             }
         ],
@@ -520,38 +551,80 @@ $(document).ready(function() {
 
     $('.calc-trigger, .room-checkbox').on('input change', hitungTotal);
 
-    // Fungsi pembantu untuk mengatur status aktif/nonaktif checkbox kamar
-    function updateRoomCheckboxAvailability() {
+    // Fungsi pembantu untuk mengatur status aktif/nonaktif checkbox kamar secara dinamis berdasarkan rentang tanggal
+    function updateRoomAvailability() {
+        const checkIn = $('#check_in_date').val();
+        const checkOut = $('#check_out_date').val();
+        const excludeGuestId = $('#guest_id').val(); // kosong jika tambah, terisi jika edit
         const selectedStatus = $('#status').val();
-        $('.room-checkbox').each(function() {
-            const isOccupied = $(this).data('occupied') === true;
-            const isExpected = $(this).data('expected') === true;
-            const status = $(this).data('status');
-            
-            if ($(this).is(':checked')) {
-                $(this).prop('disabled', false);
-                return;
-            }
 
-            if (isOccupied) {
-                $(this).prop('disabled', true);
-            } else if (selectedStatus === 'checked_in') {
-                if (status === 'dirty' || isExpected) {
-                    $(this).prop('disabled', true);
-                } else {
-                    $(this).prop('disabled', false);
+        if (!checkIn || !checkOut) return;
+
+        $.ajax({
+            url: '/api/rooms/availability',
+            type: 'GET',
+            data: {
+                check_in_date: checkIn,
+                check_out_date: checkOut,
+                exclude_guest_id: excludeGuestId
+            },
+            success: function(res) {
+                if (res.success) {
+                    res.data.forEach(function(room) {
+                        const checkbox = $(`#room_${room.room_id}`);
+                        const badgeContainer = $(`#room_badge_container_${room.room_id}`);
+                        
+                        // Clear existing badge
+                        badgeContainer.empty();
+
+                        const isChecked = checkbox.is(':checked');
+
+                        // Update data attributes
+                        checkbox.attr('data-occupied-date', room.availability_status === 'occupied' ? 'true' : 'false');
+                        checkbox.attr('data-expected-date', room.availability_status === 'expected' ? 'true' : 'false');
+                        checkbox.attr('data-status-date', room.room_status);
+
+                        // Render badges based on availability_status
+                        if (room.availability_status === 'occupied') {
+                            badgeContainer.append(`<span class="badge badge-danger text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;">Terisi</span>`);
+                            if (!isChecked) {
+                                checkbox.prop('disabled', true);
+                            } else {
+                                checkbox.prop('disabled', false);
+                            }
+                        } else if (room.availability_status === 'expected') {
+                            badgeContainer.append(`<span class="badge badge-info text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="${room.label}">${room.label}</span>`);
+                            if (!isChecked) {
+                                checkbox.prop('disabled', true);
+                            } else {
+                                checkbox.prop('disabled', false);
+                            }
+                        } else if (room.availability_status === 'dirty') {
+                            badgeContainer.append(`<span class="badge badge-warning text-xxs font-weight-normal ml-1" style="font-size:0.6rem; padding: 0.15em 0.4em;" title="${room.label}">${room.label}</span>`);
+                            if (selectedStatus === 'checked_in') {
+                                if (!isChecked) {
+                                    checkbox.prop('disabled', true);
+                                } else {
+                                    checkbox.prop('disabled', false);
+                                }
+                            } else {
+                                checkbox.prop('disabled', false);
+                            }
+                        } else {
+                            // Ready / free
+                            checkbox.prop('disabled', false);
+                        }
+                    });
                 }
-            } else {
-                if (isExpected) {
-                    $(this).prop('disabled', true);
-                } else {
-                    $(this).prop('disabled', false);
-                }
+            },
+            error: function(err) {
+                console.error("Gagal memuat ketersediaan kamar:", err);
             }
         });
     }
 
-    $('#status').on('change', updateRoomCheckboxAvailability);
+    // Trigger update ketersediaan kamar saat tanggal atau status berubah
+    $('#check_in_date, #check_out_date, #status').on('change input', updateRoomAvailability);
 
     // 4. Tombol Tambah Tamu
     $('#btnTambahTamu').on('click', function() {
@@ -575,7 +648,7 @@ $(document).ready(function() {
 
         // Reset checkboxes
         $('.room-checkbox').prop('checked', false);
-        updateRoomCheckboxAvailability();
+        updateRoomAvailability();
 
         // Set default dates
         const todayStr = new Date().toISOString().substring(0, 10);
@@ -630,6 +703,7 @@ $(document).ready(function() {
                 $('#btnText').text('Update Data');
                 
                 // Set data
+                $('#title').val(data.title || '');
                 $('#name').val(data.name);
                 $('#total_person').val(data.total_person);
                 $('#nationality').val(data.nationality);
@@ -681,7 +755,7 @@ $(document).ready(function() {
                 $('#status').val(data.status);
                 $('#status_checked_out_option').show();
                 
-                updateRoomCheckboxAvailability();
+                updateRoomAvailability();
                 
                 hitungTotal();
                 $('#guestModal').modal('show');

@@ -578,7 +578,6 @@ class RoomStatusTest extends TestCase
         // Set a mock logo
         \App\Models\Setting::setValue('hotel_logo', 'storage/logos/mock.png');
 
-        // Attempting to delete logo as staff (non-admin) should be blocked with 403 (JSON) or 302 (Redirect)
         $response = $this->actingAs($staff)->postJson('/admin/settings/delete-logo');
         $response->assertStatus(403);
 
@@ -592,4 +591,83 @@ class RoomStatusTest extends TestCase
 
         $this->assertNull(\App\Models\Setting::getValue('hotel_logo'));
     }
+
+    public function test_cannot_check_in_if_check_in_date_is_in_future(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '201',
+            'type' => 'double',
+            'status' => 'ready',
+        ]);
+
+        // 1. Try to register a guest directly as checked_in but with a future check-in date
+        $response = $this->actingAs($user)->postJson('/guests', [
+            'type' => 'walk_in',
+            'name' => 'Future Guest Walkin',
+            'total_person' => 1,
+            'nationality' => 'IDN',
+            'rooms' => [$room->id],
+            'check_in_date' => \Carbon\Carbon::tomorrow()->toDateString(),
+            'check_out_date' => \Carbon\Carbon::tomorrow()->addDay()->toDateString(),
+            'rate' => 150000,
+            'status' => 'checked_in',
+        ]);
+        $response->assertStatus(422);
+
+        // 2. Try to perform quick check-in for expected guest with a future check-in date
+        $guest = Guest::create([
+            'registration_date' => \Carbon\Carbon::today(),
+            'name' => 'Expected Future Guest',
+            'total_person' => 1,
+            'nationality' => 'IDN',
+            'room_number' => '201',
+            'check_in_date' => \Carbon\Carbon::tomorrow(),
+            'check_out_date' => \Carbon\Carbon::tomorrow()->addDay(),
+            'total_nights' => 1,
+            'rate' => 150000,
+            'payment_total' => 150000,
+            'type' => 'walk_in',
+            'status' => 'expected',
+        ]);
+        $guest->rooms()->sync([$room->id]);
+
+        $response = $this->actingAs($user)->patchJson("/guests/{$guest->id}/checkin");
+        $response->assertStatus(422);
+    }
+
+    public function test_can_save_and_display_guest_title(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $room = Room::create([
+            'room_number' => '202',
+            'type' => 'double',
+            'status' => 'ready',
+        ]);
+
+        $response = $this->actingAs($user)->post('/guests', [
+            'type' => 'walk_in',
+            'title' => 'Mr.',
+            'name' => 'Syahid Ramadhon',
+            'total_person' => 1,
+            'nationality' => 'IDN',
+            'rooms' => [$room->id],
+            'check_in_date' => \Carbon\Carbon::today()->toDateString(),
+            'check_out_date' => \Carbon\Carbon::tomorrow()->toDateString(),
+            'rate' => 150000,
+            'status' => 'checked_in',
+        ]);
+
+        $guest = Guest::where('name', 'Syahid Ramadhon')->first();
+        $this->assertNotNull($guest);
+        $this->assertEquals('Mr.', $guest->title);
+        $this->assertEquals('Mr. Syahid Ramadhon', $guest->formatted_name);
+    }
 }
+

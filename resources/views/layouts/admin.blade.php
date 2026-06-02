@@ -323,6 +323,16 @@
         </div>
         @endcan
 
+        @can('view-invoices')
+        <div class="nav-item">
+            <a class="nav-link {{ request()->routeIs('invoices.*') ? 'active' : '' }}"
+               href="{{ route('invoices.index') }}">
+                <i class="fas fa-file-invoice-dollar"></i>
+                Invoice / Tagihan
+            </a>
+        </div>
+        @endcan
+
         <div class="nav-item">
             <a class="nav-link {{ request()->routeIs('rooms.*') ? 'active' : '' }}"
                href="{{ route('rooms.index') }}">
@@ -373,6 +383,14 @@
         @endcan
 
         @if(auth()->user()->hasRole('admin'))
+        <div class="nav-item">
+            <a class="nav-link {{ request()->routeIs('admin.bank-accounts.*') ? 'active' : '' }}"
+               href="{{ route('admin.bank-accounts.index') }}">
+                <i class="fas fa-university"></i>
+                Rekening Perusahaan
+            </a>
+        </div>
+
         <div class="nav-item">
             <a class="nav-link {{ request()->routeIs('admin.settings.*') ? 'active' : '' }}"
                href="{{ route('admin.settings.index') }}">
@@ -496,8 +514,8 @@
 
     // AJAX error handler
     function handleAjaxError(xhr) {
-        if (xhr.status === 422) {
-            const errors = xhr.responseJSON?.errors || {};
+        if (xhr.status === 422 && xhr.responseJSON?.errors && Object.keys(xhr.responseJSON.errors).length > 0) {
+            const errors = xhr.responseJSON.errors;
             const messages = Object.values(errors).flat();
             showToast(messages.join('<br>'), 'error');
         } else {
